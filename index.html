@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>A/S 관리시스템</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --surface2: #f0eeea;
+    --border: rgba(0,0,0,0.1);
+    --border2: rgba(0,0,0,0.18);
+    --text: #1a1a18;
+    --text2: #6b6b66;
+    --text3: #a0a09a;
+    --accent: #1a1a18;
+    --accent-fg: #ffffff;
+    --blue-bg: #E6F1FB; --blue-text: #0C447C;
+    --amber-bg: #FAEEDA; --amber-text: #633806;
+    --green-bg: #EAF3DE; --green-text: #27500A;
+    --red-bg: #FCEBEB; --red-text: #791F1F;
+    --radius: 10px;
+    --radius-lg: 14px;
+  }
+
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── 헤더 ── */
+  .top-bar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  .logo { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+  .logo span { color: var(--text2); font-weight: 400; }
+  .btn-add {
+    background: var(--accent);
+    color: var(--accent-fg);
+    border: none;
+    border-radius: var(--radius);
+    padding: 8px 18px;
+    font-size: 13px;
+    font-weight: 500;
+    font-family: inherit;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn-add:hover { opacity: 0.82; }
+
+  /* ── 레이아웃 ── */
+  .main { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+  /* ── 요약 카드 ── */
+  .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 1.75rem; }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.25rem;
+  }
+  .stat-label { font-size: 12px; color: var(--text2); margin-bottom: 6px; }
+  .stat-num { font-size: 28px; font-weight: 700; color: var(--text); line-height: 1; }
+  .stat-num.proc { color: #BA7517; }
+  .stat-num.done { color: #3B6D11; }
+  .stat-num.recv { color: #185FA5; }
+
+  /* ── 필터 ── */
+  .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 1.25rem; flex-wrap: wrap; }
+  .filter-btn {
+    border: 1px solid var(--border2);
+    background: var(--surface);
+    border-radius: 100px;
+    padding: 6px 16px;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    color: var(--text2);
+    transition: all 0.15s;
+  }
+  .filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .filter-btn:hover:not(.active) { background: var(--surface2); }
+
+  /* ── 카드 목록 ── */
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.1rem 1.25rem;
+    animation: fadeUp 0.2s ease both;
+  }
+  @keyframes fadeUp { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform: none; } }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; gap: 8px; }
+  .card-id { font-size: 11px; color: var(--text3); }
+  .badge {
+    font-size: 11px; font-weight: 500;
+    padding: 3px 10px; border-radius: 100px;
+    white-space: nowrap;
+  }
+  .badge-접수  { background: var(--blue-bg);  color: var(--blue-text); }
+  .badge-처리중 { background: var(--amber-bg); color: var(--amber-text); }
+  .badge-완료  { background: var(--green-bg); color: var(--green-text); }
+  .card-title { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 5px; }
+  .card-meta { font-size: 12px; color: var(--text2); display: flex; gap: 14px; flex-wrap: wrap; }
+  .card-desc { font-size: 13px; color: var(--text2); margin-top: 8px; line-height: 1.6; }
+  .card-footer {
+    display: flex; gap: 8px; margin-top: 12px;
+    padding-top: 12px; border-top: 1px solid var(--border);
+  }
+  .btn-sm {
+    border: 1px solid var(--border2); background: transparent;
+    border-radius: var(--radius); padding: 5px 12px;
+    font-size: 12px; font-family: inherit; cursor: pointer;
+    color: var(--text2); transition: background 0.12s;
+  }
+  .btn-sm:hover { background: var(--surface2); }
+  .btn-del {
+    border: 1px solid var(--border2); background: transparent;
+    border-radius: var(--radius); padding: 5px 12px;
+    font-size: 12px; font-family: inherit; cursor: pointer;
+    color: var(--red-text); margin-left: auto;
+    transition: background 0.12s;
+  }
+  .btn-del:hover { background: var(--red-bg); }
+
+  /* ── 빈 상태 ── */
+  .empty { text-align: center; padding: 4rem 0; color: var(--text3); font-size: 14px; }
+
+  /* ── 모달 ── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.35);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 200; padding: 1rem;
+    backdrop-filter: blur(2px);
+  }
+  .modal {
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    padding: 1.75rem;
+    width: 100%; max-width: 460px;
+    border: 1px solid var(--border2);
+    animation: modalIn 0.18s ease;
+  }
+  @keyframes modalIn { from { opacity:0; transform: scale(0.96); } to { opacity:1; transform: none; } }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+  .modal-title { font-size: 16px; font-weight: 700; }
+  .btn-close { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text2); line-height: 1; }
+  .form-group { margin-bottom: 1rem; }
+  .form-label { font-size: 12px; color: var(--text2); margin-bottom: 5px; display: block; font-weight: 500; }
+  .form-input, .form-select, .form-textarea {
+    width: 100%;
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 9px 12px;
+    font-size: 14px;
+    font-family: inherit;
+    background: var(--bg);
+    color: var(--text);
+    transition: border-color 0.15s;
+    outline: none;
+  }
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    border-color: var(--accent);
+    background: var(--surface);
+  }
+  .form-textarea { min-height: 80px; resize: vertical; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .modal-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1.5rem; }
+  .btn-cancel {
+    border: 1px solid var(--border2); background: transparent;
+    border-radius: var(--radius); padding: 9px 18px;
+    font-size: 14px; font-family: inherit; cursor: pointer; color: var(--text2);
+  }
+  .btn-save {
+    background: var(--accent); color: #fff; border: none;
+    border-radius: var(--radius); padding: 9px 22px;
+    font-size: 14px; font-weight: 500; font-family: inherit; cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn-save:hover { opacity: 0.85; }
+
+
+  /* ── 현황별 삭제 버튼 ── */
+  .btn-bulk-del {
+    border: 1px solid var(--border2); background: transparent;
+    border-radius: var(--radius); padding: 5px 12px;
+    font-size: 12px; font-family: inherit; cursor: pointer;
+    color: var(--text2); transition: all 0.12s; white-space: nowrap;
+  }
+  .btn-bulk-del:hover { background: var(--red-bg); color: var(--red-text); border-color: #fca5a5; }
+  .btn-bulk-del.danger { color: var(--red-text); border-color: #fca5a5; }
+  .btn-bulk-del.danger:hover { background: var(--red-bg); }
+  @media (max-width:600px) { .btn-bulk-del { font-size:11px; padding:4px 8px; } }
+  @media (max-width: 600px) {
+    .summary { grid-template-columns: repeat(2, 1fr); }
+    .form-row { grid-template-columns: 1fr; }
+    .top-bar { padding: 0 1rem; }
+    .main { padding: 1.25rem 1rem; }
+  }
+
+  /* ── 인쇄 ── */
+  @media print {
+    @page { size: A4; margin: 15mm 12mm; }
+    body { background: #fff; }
+    .top-bar, .toolbar, .card-footer, .modal-overlay { display: none !important; }
+    .main { max-width: 100%; padding: 0; }
+    .print-header { display: block !important; }
+    .summary { grid-template-columns: repeat(4,1fr); margin-bottom: 12px; }
+    .stat { border: 1px solid #ccc; break-inside: avoid; }
+    .card { border: 1px solid #ccc; break-inside: avoid; margin-bottom: 8px; animation: none; }
+    .card-footer { display: none !important; }
+    .print-footer { display: block !important; margin-top: 16px; font-size: 11px; color: #888; text-align: right; }
+  }
+  .print-header { display: none; padding-bottom: 14px; border-bottom: 2px solid #1a1a18; margin-bottom: 18px; }
+  .print-header h1 { font-size: 20px; font-weight: 700; }
+  .print-header p { font-size: 12px; color: #6b6b66; margin-top: 4px; }
+  .print-footer { display: none; }
+</style>
+</head>
+<body>
+
+<!-- 상단 헤더 -->
+<header class="top-bar">
+  <div class="logo">A/S 관리시스템 <span>| 제조업용</span></div>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span id="save-status" style="font-size:12px;color:var(--text3);"></span>
+    <button class="btn-add" style="background:transparent;color:var(--text2);border:1px solid var(--border2);font-weight:500;" onclick="printReport()">🖨️ 인쇄</button>
+    <button class="btn-add" style="background:transparent;color:var(--text2);border:1px solid var(--border2);font-weight:500;" onclick="exportExcel()">📥 엑셀 내보내기</button>
+    <button class="btn-add" onclick="openModal()">+ 접수 등록</button>
+  </div>
+</header>
+
+<main class="main">
+  <!-- 인쇄용 헤더 -->
+  <div class="print-header">
+    <h1>A/S 관리시스템 — 전체현황</h1>
+    <p id="print-date-info"></p>
+  </div>
+
+  <!-- 요약 -->
+  <div class="summary">
+    <div class="stat"><div class="stat-label">전체</div><div class="stat-num" id="cnt-total">0</div></div>
+    <div class="stat"><div class="stat-label">접수</div><div class="stat-num recv" id="cnt-recv">0</div></div>
+    <div class="stat"><div class="stat-label">처리중</div><div class="stat-num proc" id="cnt-proc">0</div></div>
+    <div class="stat"><div class="stat-label">완료</div><div class="stat-num done" id="cnt-done">0</div></div>
+  </div>
+
+  <!-- 필터 -->
+  <div class="toolbar">
+    <button class="filter-btn active" onclick="setFilter('전체',this)">전체</button>
+    <button class="filter-btn" onclick="setFilter('접수',this)">접수</button>
+    <button class="filter-btn" onclick="setFilter('처리중',this)">처리중</button>
+    <button class="filter-btn" onclick="setFilter('완료',this)">완료</button>
+    <input type="text" id="search-input" placeholder="제목 / 현장명 / 연락처 검색"
+      oninput="render()"
+      style="border:1px solid var(--border2);border-radius:var(--radius);padding:6px 14px;
+             font-size:13px;font-family:inherit;color:var(--text);background:var(--surface);
+             outline:none;width:220px;transition:border-color 0.15s;"
+      onfocus="this.style.borderColor='var(--accent)'"
+      onblur="this.style.borderColor='var(--border2)'" />
+    <div style="display:flex;gap:6px;">
+      <button class="btn-bulk-del" onclick="deleteByStatus('접수')" title="접수 항목 전체 삭제">접수 삭제</button>
+      <button class="btn-bulk-del" onclick="deleteByStatus('처리중')" title="처리중 항목 전체 삭제">처리중 삭제</button>
+      <button class="btn-bulk-del" onclick="deleteByStatus('완료')" title="완료 항목 전체 삭제">완료 삭제</button>
+      <button class="btn-bulk-del danger" onclick="deleteByStatus('전체')" title="전체 삭제">전체 삭제</button>
+    </div>
+  </div>
+
+  <!-- 목록 -->
+  <div class="list" id="list"></div>
+
+  <!-- 인쇄 푸터 -->
+  <div class="print-footer" id="print-footer"></div>
+</main>
+
+<!-- 등록 모달 -->
+<div class="modal-overlay" id="modal" style="display:none;">
+  <div class="modal">
+    <div class="modal-head">
+      <span class="modal-title">A/S 접수 등록</span>
+      <button class="btn-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">하자 제목</label>
+      <input class="form-input" id="f-title" placeholder="예: 도장 불량 / 조립 오류" />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">현장명</label>
+        <input class="form-input" id="f-product" placeholder="예: 1공장 A라인" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">연락처</label>
+        <input class="form-input" id="f-manager" placeholder="010-0000-0000" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">접수일</label>
+        <input class="form-input" id="f-date" type="date" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">우선순위</label>
+        <select class="form-select" id="f-priority">
+          <option>낮음</option><option selected>보통</option><option>높음</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">내용</label>
+      <textarea class="form-textarea" id="f-desc" placeholder="하자 내용을 상세히 입력하세요"></textarea>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">취소</button>
+      <button class="btn-save" onclick="saveItem()">등록</button>
+    </div>
+  </div>
+</div>
+
+<!-- 수정 모달 -->
+<div class="modal-overlay" id="edit-modal" style="display:none;">
+  <div class="modal">
+    <div class="modal-head">
+      <span class="modal-title">A/S 수정 <span id="edit-modal-id" style="font-size:13px;font-weight:400;color:var(--text2);"></span></span>
+      <button class="btn-close" onclick="closeEditModal()">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">하자 제목</label>
+      <input class="form-input" id="e-title" placeholder="예: 도장 불량 / 조립 오류" />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">현장명</label>
+        <input class="form-input" id="e-product" placeholder="예: 1공장 A라인" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">연락처</label>
+        <input class="form-input" id="e-manager" placeholder="010-0000-0000" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">접수일</label>
+        <input class="form-input" id="e-date" type="date" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">우선순위</label>
+        <select class="form-select" id="e-priority">
+          <option>낮음</option><option>보통</option><option>높음</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">상태</label>
+      <select class="form-select" id="e-status">
+        <option value="접수">접수</option>
+        <option value="처리중">처리중</option>
+        <option value="완료">완료</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">내용</label>
+      <textarea class="form-textarea" id="e-desc" placeholder="하자 내용을 상세히 입력하세요"></textarea>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeEditModal()">취소</button>
+      <button class="btn-save" onclick="updateItem()">저장</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ★ 여기에 Google Apps Script 웹 앱 URL을 붙여넣으세요 ★
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxuh1ZC9FPCyxzAzrfEvPAUQReHNXb4m2roIg7FGtSfbcarpzsaDC4rEUIOS2Ded6_f/exec';
+
+let items = [];
+let filter = '전체';
+let seq = 1;
+
+/* ── API 통신 유틸 ── */
+function setStatus(msg, color) {
+  const el = document.getElementById('save-status');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.color = color || 'var(--text3)';
+}
+
+async function apiGet() {
+  setStatus('⏳ 불러오는 중...');
+  try {
+    const res = await fetch(SCRIPT_URL + '?action=getAll');
+    const data = await res.json();
+    items = Array.isArray(data) ? data : [];
+    seq = items.length
+      ? Math.max(...items.map(i => parseInt(i.id.replace('AS-','')) || 0)) + 1
+      : 1;
+    setStatus('✅ 데이터 로드됨');
+    setTimeout(() => setStatus(''), 2000);
+    return true;
+  } catch(e) {
+    setStatus('❌ 서버 연결 실패 — 오프라인 모드', '#A32D2D');
+    items = JSON.parse(localStorage.getItem('as_offline') || '[]');
+    return false;
+  }
+}
+
+async function apiPost(action, body) {
+  setStatus('💾 저장 중...');
+  try {
+    const res = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...body })
+    });
+    const data = await res.json();
+    if (data.success) {
+      setStatus('✅ 저장됨');
+      setTimeout(() => setStatus(''), 2000);
+      localStorage.setItem('as_offline', JSON.stringify(items));
+    } else {
+      setStatus('⚠️ 저장 오류: ' + (data.error || ''), '#BA7517');
+    }
+    return data.success;
+  } catch(e) {
+    setStatus('❌ 저장 실패 (오프라인 캐시 사용)', '#A32D2D');
+    localStorage.setItem('as_offline', JSON.stringify(items));
+    return false;
+  }
+}
+
+function pad(n) { return n < 10 ? '00' + n : n < 100 ? '0' + n : '' + n; }
+
+function setFilter(f, el) {
+  filter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  render();
+}
+
+function nextStatus(s) {
+  return s === '접수' ? '처리중' : s === '처리중' ? '완료' : '접수';
+}
+
+function changeStatus(id) {
+  const h = items.find(x => x.id === id);
+  if (!h) return;
+  h.status = nextStatus(h.status);
+  render();
+  apiPost('update', h);
+}
+
+function deleteByStatus(status) {
+  const targets = status === '전체' ? [...items] : items.filter(h => h.status === status);
+  if (!targets.length) { alert(`삭제할 "${status}" 항목이 없습니다.`); return; }
+  const label = status === '전체' ? '전체' : `"${status}"`;
+  if (!confirm(`${label} 항목 ${targets.length}건을 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`)) return;
+  items = status === '전체' ? [] : items.filter(h => h.status !== status);
+  render();
+  Promise.all(targets.map(h => apiPost('delete', { id: h.id })));
+}
+
+function deleteItem(id) {
+  if (!confirm('삭제하시겠습니까?')) return;
+  items = items.filter(x => x.id !== id);
+  render();
+  apiPost('delete', { id });
+}
+
+function render() {
+  const list = document.getElementById('list');
+  const q = (document.getElementById('search-input') ? document.getElementById('search-input').value : '').toLowerCase().trim();
+  let shown = filter === '전체' ? items : items.filter(h => h.status === filter);
+  if (q) shown = shown.filter(h =>
+    h.title.toLowerCase().includes(q) ||
+    (h.product||'').toLowerCase().includes(q) ||
+    (h.manager||'').toLowerCase().includes(q) ||
+    (h.desc||'').toLowerCase().includes(q)
+  );
+  document.getElementById('cnt-total').textContent = items.length;
+  document.getElementById('cnt-recv').textContent  = items.filter(h => h.status === '접수').length;
+  document.getElementById('cnt-proc').textContent  = items.filter(h => h.status === '처리중').length;
+  document.getElementById('cnt-done').textContent  = items.filter(h => h.status === '완료').length;
+
+  if (!shown.length) {
+    list.innerHTML = '<div class="empty">등록된 A/S 항목이 없습니다</div>';
+    return;
+  }
+
+  const priorityColor = { '높음': 'color:#A32D2D', '보통': 'color:#BA7517', '낮음': 'color:#3B6D11' };
+
+  list.innerHTML = shown.map(h => `
+    <div class="card">
+      <div class="card-top">
+        <span class="card-id">${h.id} &nbsp;·&nbsp; <span style="${priorityColor[h.priority]}">${h.priority} 우선순위</span></span>
+        <span class="badge badge-${h.status}">${h.status}</span>
+      </div>
+      <div class="card-title">${h.title}</div>
+      <div class="card-meta">
+        <span>현장: ${h.product}</span>
+        <span>연락처: ${h.manager}</span>
+        <span>접수일: ${h.date}</span>
+      </div>
+      ${h.desc ? `<div class="card-desc">${h.desc}</div>` : ''}
+      <div class="card-footer">
+        <button class="btn-sm" onclick="changeStatus('${h.id}')">→ ${nextStatus(h.status)}으로 변경</button>
+        <button class="btn-sm" onclick="openEditModal('${h.id}')">수정</button>
+        <button class="btn-del" onclick="deleteItem('${h.id}')">삭제</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+let editId = null;
+
+function openEditModal(id) {
+  const h = items.find(x => x.id === id);
+  if (!h) return;
+  editId = id;
+  document.getElementById('edit-modal-id').textContent = '— ' + id;
+  document.getElementById('e-title').value   = h.title;
+  document.getElementById('e-product').value = h.product || '';
+  document.getElementById('e-manager').value = h.manager || '';
+  document.getElementById('e-date').value    = h.date || '';
+  document.getElementById('e-priority').value = h.priority || '보통';
+  document.getElementById('e-status').value  = h.status;
+  document.getElementById('e-desc').value    = h.desc || '';
+  document.getElementById('edit-modal').style.display = 'flex';
+}
+
+function closeEditModal() {
+  document.getElementById('edit-modal').style.display = 'none';
+  editId = null;
+}
+
+function updateItem() {
+  const title = document.getElementById('e-title').value.trim();
+  if (!title) { alert('하자 제목을 입력해주세요.'); return; }
+  const h = items.find(x => x.id === editId);
+  if (!h) return;
+  h.title    = title;
+  h.product  = document.getElementById('e-product').value.trim() || '-';
+  h.manager  = document.getElementById('e-manager').value.trim() || '-';
+  h.date     = document.getElementById('e-date').value;
+  h.priority = document.getElementById('e-priority').value;
+  h.status   = document.getElementById('e-status').value;
+  h.desc     = document.getElementById('e-desc').value.trim();
+  closeEditModal();
+  render();
+  apiPost('update', h);
+}
+
+function openModal() {
+  document.getElementById('modal').style.display = 'flex';
+  document.getElementById('f-date').value = new Date().toISOString().slice(0, 10);
+}
+
+function closeModal() {
+  document.getElementById('modal').style.display = 'none';
+  ['f-title','f-product','f-manager','f-desc'].forEach(id => document.getElementById(id).value = '');
+}
+
+function saveItem() {
+  const title = document.getElementById('f-title').value.trim();
+  if (!title) { alert('하자 제목을 입력해주세요.'); return; }
+  const newItem = {
+    id: 'AS-' + pad(seq++),
+    title,
+    product: document.getElementById('f-product').value.trim() || '-',
+    manager: document.getElementById('f-manager').value.trim() || '-',
+    date: document.getElementById('f-date').value || new Date().toISOString().slice(0,10),
+    priority: document.getElementById('f-priority').value,
+    desc: document.getElementById('f-desc').value.trim(),
+    status: '접수'
+  };
+  items.unshift(newItem);
+  closeModal();
+  render();
+  apiPost('save', newItem);
+}
+
+function printReport() {
+  const now = new Date();
+  const dateStr = now.getFullYear() + '년 ' + (now.getMonth()+1) + '월 ' + now.getDate() + '일  ' +
+    String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0') + ' 출력';
+  const total = items.length;
+  const recv  = items.filter(h=>h.status==='접수').length;
+  const proc  = items.filter(h=>h.status==='처리중').length;
+  const done  = items.filter(h=>h.status==='완료').length;
+  const info = document.getElementById('print-date-info');
+  if(info) info.textContent = dateStr + '  |  전체 ' + total + '건  접수 ' + recv + '건  처리중 ' + proc + '건  완료 ' + done + '건';
+  const footer = document.getElementById('print-footer');
+  if(footer) footer.textContent = dateStr;
+  window.print();
+}
+
+function exportExcel() {
+  if(!items.length){alert('내보낼 데이터가 없습니다.');return;}
+  const rows=items.map(h=>({
+    '접수번호':h.id,'하자제목':h.title,'현장명':h.product,
+    '연락처':h.manager,'접수일':h.date,'우선순위':h.priority,
+    '상태':h.status,'내용':h.desc||''
+  }));
+  const ws=XLSX.utils.json_to_sheet(rows);
+  ws['!cols']=[{wch:10},{wch:20},{wch:16},{wch:14},{wch:12},{wch:8},{wch:8},{wch:30}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'AS목록');
+  const date=new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb,`AS관리목록_${date}.xlsx`);
+}
+
+document.getElementById('modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+document.getElementById('edit-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeEditModal();
+});
+
+apiGet().then(render);
+
+// 30초마다 자동 새로고침 (실시간 동기화)
+setInterval(() => apiGet().then(render), 30000);
+</script>
+</body>
+</html>
