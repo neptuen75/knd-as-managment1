@@ -406,14 +406,15 @@ function setStatus(msg, color) {
 async function apiGet() {
   setStatus('⏳ 불러오는 중...');
   try {
-    const res = await fetch(SCRIPT_URL + '?action=getAll');
+    const res = await fetch(SCRIPT_URL + '?action=getAll', { redirect: 'follow' });
     const data = await res.json();
     items = Array.isArray(data) ? data : [];
     seq = items.length
-      ? Math.max(...items.map(i => parseInt(i.id.replace('AS-','')) || 0)) + 1
+      ? Math.max(...items.map(i => parseInt((i.id||'').replace('AS-','')) || 0)) + 1
       : 1;
     setStatus('✅ 데이터 로드됨');
     setTimeout(() => setStatus(''), 2000);
+    localStorage.setItem('as_offline', JSON.stringify(items));
     return true;
   } catch(e) {
     setStatus('❌ 서버 연결 실패 — 오프라인 모드', '#A32D2D');
@@ -422,25 +423,24 @@ async function apiGet() {
   }
 }
 
+// GET 방식으로 API 호출 (CORS 문제 없음)
 async function apiPost(action, body) {
   setStatus('💾 저장 중...');
   try {
-    const res = await fetch(SCRIPT_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, ...body })
-    });
+    const params = new URLSearchParams({ action });
+    Object.entries(body).forEach(([k, v]) => params.append(k, v ?? ''));
+    const res = await fetch(SCRIPT_URL + '?' + params.toString(), { redirect: 'follow' });
     const data = await res.json();
     if (data.success) {
       setStatus('✅ 저장됨');
       setTimeout(() => setStatus(''), 2000);
       localStorage.setItem('as_offline', JSON.stringify(items));
     } else {
-      setStatus('⚠️ 저장 오류: ' + (data.error || ''), '#BA7517');
+      setStatus('⚠️ 오류: ' + (data.error || '알 수 없는 오류'), '#BA7517');
     }
-    return data.success;
+    return !!data.success;
   } catch(e) {
-    setStatus('❌ 저장 실패 (오프라인 캐시 사용)', '#A32D2D');
+    setStatus('❌ 저장 실패 (오프라인 캐시)', '#A32D2D');
     localStorage.setItem('as_offline', JSON.stringify(items));
     return false;
   }
